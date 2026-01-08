@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+numpy
+pandas
+scikit-learn
+torch
+skl2onnx
+onnxruntime
+requests
+locust
