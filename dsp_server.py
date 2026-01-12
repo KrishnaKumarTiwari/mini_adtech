@@ -9,7 +9,10 @@ from pydantic import BaseModel
 import time
 import os
 import random
+import hashlib
 from typing import Dict, Any
+import csv
+import threading
 
 app = FastAPI(title="Mini AdTech DSP")
 
@@ -17,20 +20,14 @@ app = FastAPI(title="Mini AdTech DSP")
 
 class BiddingEngine:
     def __init__(self):
-        print("Loading resources for BiddingEngine...")
-        # 1. Load Vocabs
-        with open('vocabs.json', 'r') as f:
-            self.vocabs = json.load(f)
-
-        # 2. Load LR Model
-        self.lr_model = joblib.load('lr_model.joblib')
-
-        # 3. Load ONNX DNN
-        sess_options = ort.SessionOptions()
-        sess_options.intra_op_num_threads = 1
-        sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        self.ort_session = ort.InferenceSession("dnn_model.onnx", sess_options)
+        self.vocabs = {}
+        self.lr_model = None
+        self.ort_session = None
+        self.last_reload_time = 0
         
+        # Initial load
+        self.reload_resources()
+
         # --- Advanced State ---
         self.dsp_state = {
             "DSP-A": {"budget": 500.0, "spend": 0.0, "shading": 0.90}, # DNN Focused
@@ -39,7 +36,55 @@ class BiddingEngine:
         }
         self.utility_publishers = [f"pub_{i}" for i in range(40, 51)] # Inventory Variety
         
-        print("BiddingEngine Ready.")
+        # Start background thread to watch for 'model_reload.flag'
+        self.stop_watcher = False
+        self.watcher_thread = threading.Thread(target=self._watch_for_reloads, daemon=True)
+        self.watcher_thread.start()
+        
+        print("BiddingEngine Ready with Hot-Swapping enabled.")
+
+    def reload_resources(self):
+        """Loads models atomically and swaps pointers."""
+        print("Loading resources for BiddingEngine...")
+        try:
+            # 1. Load Vocabs
+            with open('vocabs.json', 'r') as f:
+                new_vocabs = json.load(f)
+
+            # 2. Load LR Model
+            new_lr_model = joblib.load('lr_model.joblib')
+
+            # 3. Load ONNX DNN
+            sess_options = ort.SessionOptions()
+            sess_options.intra_op_num_threads = 1
+            sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            new_ort_session = ort.InferenceSession("dnn_model.onnx", sess_options)
+
+            # 4. Atomic Swap
+            self.vocabs = new_vocabs
+            self.lr_model = new_lr_model
+            self.ort_session = new_ort_session
+            self.last_reload_time = time.time()
+            print(f"BiddingEngine resources reloaded successfully at {time.ctime(self.last_reload_time)}")
+            return True
+        except Exception as e:
+            print(f"Error reloading resources: {e}")
+            return False
+
+    def _watch_for_reloads(self):
+        """Background thread watching for a reload flag file."""
+        flag_file = 'model_reload.flag'
+        while not self.stop_watcher:
+            if os.path.exists(flag_file):
+                print(f"Detected {flag_file}. Triggering hot-swap...")
+                success = self.reload_resources()
+                if success:
+                    try:
+                        os.remove(flag_file)
+                        print("Flag file removed.")
+                    except Exception as e:
+                        print(f"Could not remove flag file: {e}")
+            time.sleep(5) # Check every 5 seconds
 
     def _map_feature(self, val, col):
         return self.vocabs.get(col, {}).get(str(val), 0)
@@ -132,6 +177,17 @@ class BiddingEngine:
                  algo = "random_exploration"
                  prob = self.predict_random(request)
 
+        # --- NEW: A/B Testing Logic ---
+        # Hashing request.id to split traffic between CONTROL and TREATMENT for DSP-A
+        bucket = int(hashlib.md5(f"{request.id}:v1".encode()).hexdigest(), 16) % 100
+        ab_group = "CONTROL" if bucket < 50 else "TREATMENT"
+        
+        # If in Treatment, we might force DNN or use a more aggressive shading
+        if dsp_id == "DSP-A" and ab_group == "TREATMENT":
+            # Experiment: Force DNN to see if CTR improves
+            algo = "deep_learning_onnx"
+            prob = self.predict_dnn(request)
+
             
         # --- 2. Bid Shading ---
         valuation = prob * 15.0 # Max valuation increased for premium hunt
@@ -143,6 +199,9 @@ class BiddingEngine:
         
         latency_ms = (time.time() - start_time) * 1000
         
+        # --- 3. Telemetry (NEW: MLOps Monitoring) ---
+        self._log_telemetry(request, algo, prob, latency_ms, dsp_id)
+        
         return {
             "bid_id": request.id,
             "price": float(price),
@@ -151,6 +210,28 @@ class BiddingEngine:
             "latency_ms": latency_ms,
             "throttled": pacing_throttle
         }
+
+    def _log_telemetry(self, request, algo, prob, latency_ms, dsp_id):
+        """Logs request telemetry to a CSV file for drift/A/B analysis."""
+        log_file = 'telemetry_log.csv'
+        file_exists = os.path.isfile(log_file)
+        
+        with open(log_file, 'a', newline='') as f:
+            writer = csv.writer(f)
+            if not file_exists:
+                writer.writerow(['timestamp', 'id', 'geo', 'device_os', 'hour_of_day', 'algo', 'prob', 'latency_ms', 'dsp_id'])
+            
+            writer.writerow([
+                time.time(),
+                request.id,
+                request.geo,
+                request.device_os,
+                request.hour_of_day,
+                algo,
+                prob,
+                latency_ms,
+                dsp_id
+            ])
 
 
 # --- Server Start ---
@@ -201,7 +282,18 @@ async def post_config(request: Request):
     engine.update_config(dsp_id, budget, shading)
     return {"status": "ok"}
 
-@app.post("/reset")
-async def reset_budgets():
-    engine.reset_spend()
-    return {"status": "ok"}
+@app.post("/reload")
+async def reload_models():
+    if not engine:
+        return {"error": "Engine not initialized"}
+    success = engine.reload_resources()
+    if success:
+        return {"status": "reloaded", "time": time.ctime(engine.last_reload_time)}
+    else:
+        return {"error": "Reload failed"}
+
+@app.on_event("shutdown")
+def shutdown_event():
+    if engine:
+        engine.stop_watcher = True
+        print("Shutting down BiddingEngine watcher...")

@@ -1,0 +1,25 @@
+[?1006;1000h[?1002h[?1049h[>4;2m[?1h=[?2004h[?1004h[1;30r[?12h[?12l[22;2t[22;1t[27m[23m[29m[m[H[2J[?25l[30;1H"/var/folders/g1/461pkmy17yzd6lt_hbsfgxm00000gn/T/kubectl-edit-548564719.yaml" 57L, 2741B[1;1H[96m# Please edit the object below. Lines beginning with a '#' will be ignored,
+# and an empty file will abort the edit. If an error occurs while saving this file will be
+# reopened with the relevant failures.
+#[m
+[1m[96mapiVersion[m[38;5;224m:[m networking.k8s.io/v1
+[1m[96mkind[m[38;5;224m:[m Ingress
+[1m[96mmetadata[m[38;5;224m:[m
+  [1m[96mannotations[m[38;5;224m:[m
+    [1m[96mingress.gcp.kubernetes.io/pre-shared-cert[m[38;5;224m:[m mcrt-a67de1d4-8307-499f-a989-f7aea40dfe13,mcrt-e61fd63d-cbcc-42a5-b961-6b4fe3ada836
+    [1m[96mingress.kubernetes.io/backends[m[38;5;224m:[m [95m'{"k8s1-7d1d3e71-kube-system-default-http-backend-80-c3000143":"HEALTHY","k8s1-7d1d3e71-production-api-ingestion-8090-700e3533":"HH[11;1HEALTHY"}'[m
+    [1m[96mingress.kubernetes.io/forwarding-rule[m[38;5;224m:[m k8s2-fr-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mingress.kubernetes.io/https-forwarding-rule[m[38;5;224m:[m k8s2-fs-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mingress.kubernetes.io/https-target-proxy[m[38;5;224m:[m k8s2-ts-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mingress.kubernetes.io/ssl-cert[m[38;5;224m:[m mcrt-a67de1d4-8307-499f-a989-f7aea40dfe13,mcrt-e61fd63d-cbcc-42a5-b961-6b4fe3ada836
+    [1m[96mingress.kubernetes.io/static-ip[m[38;5;224m:[m k8s2-fr-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mingress.kubernetes.io/target-proxy[m[38;5;224m:[m k8s2-tp-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mingress.kubernetes.io/url-map[m[38;5;224m:[m k8s2-um-uh3t2mte-production-production-api-ingress-mchb42un
+    [1m[96mkubectl.kubernetes.io/last-applied-configuration[m[38;5;224m:[m [38;5;224m|[m[20;7H{"apiVersion":"networking.k8s.io/v1","kind":"Ingress","metadata":{"annotations":{"kubernetes.io/ingress.class":"gce","networking.gke.io/managed-certificates":"mm[21;1Hcrt-d8baaef9-27f3-4497-ac06-c6e7eaa96544"},"name":"production-api-ingress","namespace":"production"},"spec":{"rules":[{"host":"api.whilter.ai","http":{"paths":[{"backk[22;1Hend":{"service":{"name":"api-ingestion","port":{"number":8090}}},"path":"/","pathType":"Prefix"}]}}]}}
+    [1m[96mkubernetes.io/ingress.class[m[38;5;224m:[m gce
+    [1m[96mnetworking.gke.io/managed-certificates[m[38;5;224m:[m mcrt-d8baaef9-27f3-4497-ac06-c6e7eaa96544,api-dev-certificate
+  [1m[96mcreationTimestamp[m[38;5;224m:[m [95m"2025-12-04T17:48:45Z"[m
+  [1m[96mfinalizers[m[38;5;224m:[m
+  [93m-[m networking.gke.io/ingress-finalizer-V2
+  [1m[96mgeneration[m[38;5;224m:[m [95m3[m
+  [1m[96mlabels[m[38;5;224m:[m[30;149H1,1[11CTop[1;1H[?25h[?4m[30;1H[?1006;1000l[?1002l[?2004l[>4;m[23;2t[23;1t[30;1H[K[30;1H[?1004l[?2004l[?1l>[?1049l[>4;m
